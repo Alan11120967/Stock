@@ -1,0 +1,2544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StockTrader 股票模拟器</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-primary: #0a0e17;
+      --bg-card: #151b28;
+      --bg-hover: #1e2738;
+      --accent-green: #00ff88;
+      --accent-red: #ff4757;
+      --text-primary: #e8e8e8;
+      --text-secondary: #8892a0;
+      --border-color: #2a3447;
+    }
+
+    body {
+      font-family: 'Noto Sans SC', 'JetBrains Mono', monospace;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* 顶部状态栏 */
+    .status-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .status-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px 20px;
+      text-align: center;
+    }
+
+    .status-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+
+    .status-value {
+      font-size: 24px;
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .status-value.green { color: var(--accent-green); }
+    .status-value.red { color: var(--accent-red); }
+
+    /* 时间控制面板 */
+    .time-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .time-info {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .time-display {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+    }
+
+    .time-display .date {
+      color: var(--text-secondary);
+      font-size: 14px;
+      margin-right: 12px;
+    }
+
+    .time-controls {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-speed {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-speed.active {
+      background: var(--accent-green);
+      color: var(--bg-primary);
+      border-color: var(--accent-green);
+    }
+
+    .btn-skip {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-skip:hover {
+      color: var(--text-primary);
+      border-color: var(--text-secondary);
+    }
+
+    .btn-pause {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-pause:hover {
+      border-color: var(--accent-green);
+    }
+
+    .btn-pause.paused {
+      background: rgba(255, 193, 7, 0.15);
+      color: #ffc107;
+      border-color: #ffc107;
+    }
+
+    .btn-pause.paused svg {
+      fill: #ffc107;
+    }
+
+    /* K线图区域 */
+    .chart-section {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .stock-title {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .stock-title .code {
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    .stock-title .name {
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .stock-price {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 28px;
+      font-weight: 600;
+    }
+
+    .chart-container {
+      height: 200px;
+      position: relative;
+    }
+
+    #chart {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 股票列表 */
+    .stock-list-section {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+
+    .section-title {
+      padding: 16px 20px;
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .stock-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .stock-table th,
+    .stock-table td {
+      padding: 14px 20px;
+      text-align: left;
+    }
+
+    .stock-table th {
+      background: rgba(255,255,255,0.02);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .stock-table tr {
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .stock-table tr:hover {
+      background: var(--bg-hover);
+    }
+
+    .stock-table tr.selected {
+      background: rgba(0, 255, 136, 0.1);
+      border-left: 3px solid var(--accent-green);
+    }
+
+    .stock-code {
+      font-weight: 600;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .stock-name {
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .stock-price-cell {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .change-positive {
+      color: var(--accent-green);
+    }
+
+    .change-negative {
+      color: var(--accent-red);
+    }
+
+    .btn-trade {
+      padding: 6px 14px;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-buy {
+      background: rgba(0, 255, 136, 0.15);
+      color: var(--accent-green);
+    }
+
+    .btn-buy:hover {
+      background: var(--accent-green);
+      color: var(--bg-primary);
+    }
+
+    .btn-sell {
+      background: rgba(255, 71, 87, 0.15);
+      color: var(--accent-red);
+    }
+
+    .btn-sell:hover {
+      background: var(--accent-red);
+      color: white;
+    }
+
+    /* 持仓列表 */
+    .holdings-section {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .holding-table th:last-child,
+    .holding-table td:last-child {
+      text-align: right;
+    }
+
+    .profit {
+      color: var(--accent-green);
+    }
+
+    .loss {
+      color: var(--accent-red);
+    }
+
+    /* 交易弹窗 */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.2s;
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 28px;
+      width: 380px;
+      transform: scale(0.9);
+      transition: transform 0.2s;
+    }
+
+    .modal-overlay.active .modal {
+      transform: scale(1);
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+
+    .modal-stock {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: var(--bg-primary);
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+
+    .modal-input-group {
+      margin-bottom: 20px;
+    }
+
+    .modal-input-group label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .modal-input-group input {
+      width: 100%;
+      padding: 12px 16px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .modal-input-group input:focus {
+      border-color: var(--accent-green);
+    }
+
+    .modal-info {
+      padding: 12px 16px;
+      background: var(--bg-primary);
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+
+    .modal-info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: 14px;
+    }
+
+    .modal-info-row .label {
+      color: var(--text-secondary);
+    }
+
+    .modal-info-row .value {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .modal-buttons {
+      display: flex;
+      gap: 12px;
+    }
+
+    .modal-buttons .btn {
+      flex: 1;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .btn-confirm {
+      background: var(--accent-green);
+      color: var(--bg-primary);
+    }
+
+    .btn-confirm:hover {
+      filter: brightness(1.1);
+    }
+
+    .btn-cancel {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    /* 游戏结束弹窗 */
+    .game-over-modal .modal {
+      text-align: center;
+    }
+
+    .game-over-icon {
+      font-size: 64px;
+      margin-bottom: 16px;
+    }
+
+    .game-over-title {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .game-over-desc {
+      color: var(--text-secondary);
+      margin-bottom: 24px;
+    }
+
+    .game-over-stats {
+      background: var(--bg-primary);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+
+    .game-over-stats .stat {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+    }
+
+    .game-over-stats .stat:not(:last-child) {
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 14px 24px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 14px;
+      transform: translateX(120%);
+      transition: transform 0.3s;
+      z-index: 1001;
+    }
+
+    .toast.show {
+      transform: translateX(0);
+    }
+
+    .toast.success {
+      border-color: var(--accent-green);
+      color: var(--accent-green);
+    }
+
+    .toast.error {
+      border-color: var(--accent-red);
+      color: var(--accent-red);
+    }
+
+    /* 联机面板 */
+    .online-toggle {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 998;
+    }
+
+    .btn-online {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 24px;
+      box-shadow: 0 4px 20px rgba(102, 126, 234, 0.4);
+      transition: all 0.3s;
+    }
+
+    .btn-online:hover {
+      transform: scale(1.1);
+      box-shadow: 0 6px 25px rgba(102, 126, 234, 0.5);
+    }
+
+    .online-panel {
+      position: fixed;
+      bottom: 90px;
+      right: 20px;
+      width: 380px;
+      max-height: 500px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      overflow: hidden;
+      z-index: 999;
+      display: none;
+      flex-direction: column;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    .online-panel.show {
+      display: flex;
+    }
+
+    .online-header {
+      padding: 16px 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .online-header h3 {
+      font-size: 16px;
+      font-weight: 600;
+      color: white;
+    }
+
+    .online-close {
+      background: none;
+      border: none;
+      color: white;
+      font-size: 20px;
+      cursor: pointer;
+      opacity: 0.8;
+    }
+
+    .online-close:hover {
+      opacity: 1;
+    }
+
+    .online-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .online-tab {
+      flex: 1;
+      padding: 12px;
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .online-tab.active {
+      color: var(--accent-green);
+      border-bottom: 2px solid var(--accent-green);
+    }
+
+    .online-content {
+      padding: 20px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .room-section {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .room-input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .room-input-group label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .room-input-group input {
+      padding: 12px 16px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .room-input-group input:focus {
+      border-color: var(--accent-green);
+    }
+
+    .room-input-group input:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-create-room {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-create-room:hover {
+      filter: brightness(1.1);
+    }
+
+    .btn-create-room:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .room-info {
+      background: var(--bg-primary);
+      border-radius: 8px;
+      padding: 16px;
+    }
+
+    .room-info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      font-size: 14px;
+    }
+
+    .room-info-row .label {
+      color: var(--text-secondary);
+    }
+
+    .room-info-row .value {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent-green);
+    }
+
+    .players-list {
+      margin-top: 16px;
+    }
+
+    .players-list h4 {
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+    }
+
+    .player-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+    }
+
+    .player-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+      color: white;
+    }
+
+    .player-name {
+      flex: 1;
+      font-size: 14px;
+    }
+
+    .player-name.is-self {
+      color: var(--accent-green);
+    }
+
+    /* 聊天窗口 */
+    .chat-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .chat-messages {
+      height: 200px;
+      overflow-y: auto;
+      background: var(--bg-primary);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .chat-message {
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .chat-message .sender {
+      font-weight: 600;
+      margin-right: 8px;
+    }
+
+    .chat-message .text {
+      color: var(--text-secondary);
+    }
+
+    .chat-message.system {
+      color: var(--accent-green);
+      font-style: italic;
+    }
+
+    .chat-message.error {
+      color: var(--accent-red);
+    }
+
+    .chat-message.give {
+      color: #ffc107;
+    }
+
+    .chat-input-group {
+      display: flex;
+      gap: 8px;
+    }
+
+    .chat-input-group input {
+      flex: 1;
+      padding: 10px 14px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .chat-input-group input:focus {
+      border-color: var(--accent-green);
+    }
+
+    .btn-send {
+      padding: 10px 16px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    /* 排行榜样式 */
+    .leaderboard-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .leaderboard-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .leaderboard-title {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .leaderboard-subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .leaderboard-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    .leaderboard-empty {
+      text-align: center;
+      color: var(--text-secondary);
+      padding: 40px 0;
+      font-size: 13px;
+    }
+
+    .leaderboard-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--bg-primary);
+      border-radius: 8px;
+      transition: background 0.15s;
+    }
+
+    .leaderboard-item.is-self {
+      background: rgba(0, 255, 136, 0.08);
+      border: 1px solid rgba(0, 255, 136, 0.2);
+    }
+
+    .leaderboard-rank {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      flex-shrink: 0;
+    }
+
+    .leaderboard-rank.rank-1 {
+      background: linear-gradient(135deg, #ffd700, #ffaa00);
+      color: #1a1a1a;
+    }
+
+    .leaderboard-rank.rank-2 {
+      background: linear-gradient(135deg, #c0c0c0, #a0a0a0);
+      color: #1a1a1a;
+    }
+
+    .leaderboard-rank.rank-3 {
+      background: linear-gradient(135deg, #cd7f32, #b87333);
+      color: #fff;
+    }
+
+    .leaderboard-rank.rank-other {
+      background: var(--bg-hover);
+      color: var(--text-secondary);
+    }
+
+    .leaderboard-player-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .leaderboard-player-name {
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .leaderboard-player-name.self-name {
+      color: var(--accent-green);
+    }
+
+    .leaderboard-player-assets {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .leaderboard-assets-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent-green);
+    }
+
+    .leaderboard-assets-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-align: right;
+    }
+
+    .leaderboard-item:first-child .leaderboard-assets-value {
+      color: #ffd700;
+    }
+
+    .connection-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      background: var(--bg-primary);
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-red);
+    }
+
+    .status-dot.connected {
+      background: var(--accent-green);
+    }
+
+    /* 响应式 */
+    @media (max-width: 768px) {
+      .status-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .time-panel {
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      .stock-table th:nth-child(4),
+      .stock-table td:nth-child(4),
+      .stock-table th:nth-child(5),
+      .stock-table td:nth-child(5) {
+        display: none;
+      }
+
+      .online-panel {
+        width: calc(100vw - 40px);
+        right: 20px;
+        left: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 顶部状态栏 -->
+    <div class="status-bar">
+      <div class="status-card">
+        <div class="status-label">可用资金</div>
+        <div class="status-value" id="available-funds">¥100</div>
+      </div>
+      <div class="status-card">
+        <div class="status-label">持仓市值</div>
+        <div class="status-value" id="holding-value">¥0</div>
+      </div>
+      <div class="status-card">
+        <div class="status-label">总资产</div>
+        <div class="status-value" id="total-assets">¥100</div>
+      </div>
+      <div class="status-card">
+        <div class="status-label">盈亏</div>
+        <div class="status-value green" id="profit-loss">¥0 (0%)</div>
+      </div>
+    </div>
+
+    <!-- 时间控制面板 -->
+    <div class="time-panel">
+      <div class="time-info">
+        <div class="time-display">
+          <span class="date" id="current-date">2024-01-15</span>
+          <span id="current-time">09:30</span>
+        </div>
+        <div class="market-status" id="market-status">美股交易中</div>
+      </div>
+      <div class="time-controls">
+        <button class="btn btn-pause" id="pause-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" id="pause-icon">
+            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+          </svg>
+          <span id="pause-text">暂停</span>
+        </button>
+        <button class="btn btn-speed" id="speed-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M13 2.05v2.02c3.95.49 7 3.85 7 7.93 0 3.21-1.92 6-4.72 7.28L13 17v5h5l-1.22-1.22C19.91 19.07 22 15.76 22 12c0-5.18-3.95-9.45-9-9.95zM11 2.05c-5.05.5-9 4.77-9 9.95 0 3.76 2.09 7.07 5.22 8.78L6 21h5v-5l-2.28 2.28C6.92 18 5 15.21 5 12c0-4.08 3.05-7.44 7-7.93V2.05z"/>
+          </svg>
+          <span>+1小时</span>
+        </button>
+        <button class="btn btn-skip" id="skip-btn">
+          跳至收盘
+        </button>
+      </div>
+    </div>
+
+    <!-- K线图区域 -->
+    <div class="chart-section">
+      <div class="chart-header">
+        <div class="stock-title">
+          <span class="code" id="chart-stock-code">AAPL</span>
+          <span class="name" id="chart-stock-name">苹果</span>
+        </div>
+        <div class="stock-price green" id="chart-stock-price">$185.50</div>
+      </div>
+      <div class="chart-container">
+        <canvas id="chart"></canvas>
+      </div>
+    </div>
+
+    <!-- 股票列表 -->
+    <div class="stock-list-section">
+      <div class="section-title">股票市场</div>
+      <table class="stock-table">
+        <thead>
+          <tr>
+            <th>代码</th>
+            <th>名称</th>
+            <th>现价</th>
+            <th>涨跌</th>
+            <th>波动</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="stock-list">
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 持仓列表 -->
+    <div class="holdings-section">
+      <div class="section-title">我的持仓</div>
+      <table class="stock-table holding-table">
+        <thead>
+          <tr>
+            <th>股票</th>
+            <th>数量</th>
+            <th>成本价</th>
+            <th>现价</th>
+            <th>盈亏</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="holdings-list">
+          <tr>
+            <td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 40px;">
+              暂无持仓，快去买卖股票吧
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 交易弹窗 -->
+  <div class="modal-overlay" id="trade-modal">
+    <div class="modal">
+      <div class="modal-title" id="trade-modal-title">买入股票</div>
+      <div class="modal-stock">
+        <span id="trade-stock-name">AAPL 苹果</span>
+        <span class="stock-price-cell" id="trade-stock-price">$185.50</span>
+      </div>
+        <div class="modal-input-group">
+        <label>交易数量 (股)</label>
+        <input type="number" id="trade-amount" min="1" value="1">
+      </div>
+      <div class="modal-info">
+        <div class="modal-info-row">
+          <span class="label">可买/可卖</span>
+          <span class="value" id="trade-available">100 股</span>
+        </div>
+        <div class="modal-info-row">
+          <span class="label">交易费用 (0.1%)</span>
+          <span class="value" id="trade-fee">¥18.55</span>
+        </div>
+        <div class="modal-info-row">
+          <span class="label">合计</span>
+          <span class="value" id="trade-total">¥18,613.05</span>
+        </div>
+      </div>
+      <div class="modal-buttons">
+        <button class="btn btn-cancel" id="trade-cancel">取消</button>
+        <button class="btn btn-confirm" id="trade-confirm">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 游戏结束弹窗 -->
+  <div class="modal-overlay game-over-modal" id="game-over-modal">
+    <div class="modal">
+      <div class="game-over-icon" id="game-over-icon"></div>
+      <div class="game-over-title" id="game-over-title">游戏结束</div>
+      <div class="game-over-desc" id="game-over-desc">很遗憾，你亏完了本金</div>
+      <div class="game-over-stats" id="game-over-stats">
+      </div>
+      <button class="btn btn-confirm" id="restart-btn" style="width: 100%; justify-content: center;">
+        重新开始
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- 联机面板 -->
+  <div class="online-toggle">
+    <button class="btn-online" id="online-toggle-btn" title="联机功能">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="online-panel" id="online-panel">
+    <div class="online-header">
+      <h3>联机交易</h3>
+      <button class="online-close" id="online-close-btn">&times;</button>
+    </div>
+    <div class="online-tabs">
+      <button class="online-tab active" data-tab="room">房间</button>
+      <button class="online-tab" data-tab="chat">聊天</button>
+      <button class="online-tab" data-tab="leaderboard">排行榜</button>
+    </div>
+    <div class="online-content" id="online-content">
+      <!-- 房间界面 -->
+      <div class="tab-content" id="tab-room">
+        <div class="connection-status">
+          <div class="status-dot" id="status-dot"></div>
+          <span id="status-text">未连接</span>
+        </div>
+        <div class="room-section" style="margin-top: 16px;">
+          <div class="room-input-group">
+            <label>你的昵称</label>
+            <input type="text" id="player-name" placeholder="输入昵称" maxlength="20">
+          </div>
+          <div class="room-input-group">
+            <label>服务器地址</label>
+            <input type="text" id="server-address" placeholder="例如: 192.168.1.100:8765">
+          </div>
+          <div class="room-input-group" id="join-address-group" style="display: none;">
+            <label>完整连接地址 (可直接分享)</label>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <input type="text" id="full-address" readonly style="flex: 1; background: var(--bg-hover);">
+              <button class="btn-send" id="copy-address-btn" style="padding: 8px 12px; font-size: 12px;">复制</button>
+            </div>
+          </div>
+          <button class="btn-create-room" id="create-room-btn">创建房间</button>
+          <button class="btn-create-room" id="join-room-btn" style="background: var(--bg-hover); border: 1px solid var(--border-color);">加入房间</button>
+          <button class="btn-create-room" id="leave-room-btn" style="background: rgba(255, 71, 87, 0.15); color: var(--accent-red); display: none;">离开房间</button>
+          
+          <div class="room-info" id="room-info" style="display: none;">
+            <div class="room-info-row">
+              <span class="label">房间端口</span>
+              <span class="value" id="current-port">-</span>
+            </div>
+            <div class="room-info-row">
+              <span class="label">房间人数</span>
+              <span class="value" id="player-count">0</span>
+            </div>
+            <div class="players-list">
+              <h4>玩家列表</h4>
+              <div id="players-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 聊天界面 -->
+      <div class="tab-content" id="tab-chat" style="display: none;">
+        <div class="chat-section">
+          <div class="chat-messages" id="chat-messages">
+            <div class="chat-message system">欢迎来到联机聊天！输入指令或直接聊天。</div>
+            <div class="chat-message system">指令说明：</div>
+            <div class="chat-message system">/give [玩家名] [金额] - 给钱</div>
+            <div class="chat-message system">/give [玩家名] [股票代码] - 给股票</div>
+
+
+
+          </div>
+          <div class="chat-input-group">
+            <input type="text" id="chat-input" placeholder="输入消息..." disabled>
+            <button class="btn-send" id="chat-send-btn" disabled>发送</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 排行榜界面 -->
+      <div class="tab-content" id="tab-leaderboard" style="display: none;">
+        <div class="leaderboard-section">
+          <div class="leaderboard-header">
+            <span class="leaderboard-title">资产排行</span>
+            <span class="leaderboard-subtitle" id="leaderboard-count">0 人</span>
+          </div>
+          <div class="leaderboard-list" id="leaderboard-list">
+            <div class="leaderboard-empty">暂无排行数据</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 游戏配置
+    const CONFIG = {
+      INITIAL_FUND: 100,
+      WIN_TARGET: 1000,
+      LOSE_THRESHOLD: 0,
+      FEE_RATE: 0.001,
+      GAME_SPEED: 1000
+    };
+
+    // 股票配置 - 从高价股到低价股
+    const STOCKS = [
+      // ===== 超级稳定股 (波动率极低，适合保守型玩家) =====
+      { code: 'BRK.B', name: '伯克希尔B', basePrice: 275, volatility: 0.012, drift: 0.00012 },
+      { code: 'JNJ', name: '强生', basePrice: 155, volatility: 0.015, drift: 0.0001 },
+      { code: 'PG', name: '宝洁', basePrice: 162, volatility: 0.016, drift: 0.0001 },
+      { code: 'KO', name: '可口可乐', basePrice: 62, volatility: 0.014, drift: 0.00008 },
+      { code: 'WMT', name: '沃尔玛', basePrice: 68, volatility: 0.018, drift: 0.0001 },
+      { code: 'JPM', name: '摩根大通', basePrice: 198, volatility: 0.022, drift: 0.00012 },
+      { code: 'V', name: 'Visa', basePrice: 278, volatility: 0.02, drift: 0.00015 },
+      { code: 'MA', name: '万事达', basePrice: 458, volatility: 0.022, drift: 0.00015 },
+      // ===== 稳定股 (波动率低) =====
+      { code: 'AAPL', name: '苹果', basePrice: 185, volatility: 0.025, drift: 0.0002 },
+      { code: 'MSFT', name: '微软', basePrice: 378, volatility: 0.022, drift: 0.00025 },
+      { code: 'HD', name: '家得宝', basePrice: 345, volatility: 0.024, drift: 0.00018 },
+      { code: 'DIS', name: '迪士尼', basePrice: 95, volatility: 0.028, drift: 0.0001 },
+      { code: 'MCD', name: '麦当劳', basePrice: 285, volatility: 0.018, drift: 0.00012 },
+      { code: 'NKE', name: '耐克', basePrice: 98, volatility: 0.026, drift: 0.0001 },
+      { code: 'PEP', name: '百事可乐', basePrice: 172, volatility: 0.016, drift: 0.0001 },
+      { code: 'COST', name: '好市多', basePrice: 725, volatility: 0.02, drift: 0.00018 },
+      // ===== 蓝筹股 (中等波动) =====
+      { code: 'GOOGL', name: '谷歌', basePrice: 142, volatility: 0.03, drift: 0.00015 },
+      { code: 'AMZN', name: '亚马逊', basePrice: 155, volatility: 0.035, drift: 0.0001 },
+      { code: 'NVDA', name: '英伟达', basePrice: 495, volatility: 0.045, drift: 0.0003 },
+      { code: 'META', name: 'Meta', basePrice: 358, volatility: 0.04, drift: 0.0002 },
+      { code: 'TSLA', name: '特斯拉', basePrice: 248, volatility: 0.05, drift: 0.00005 },
+      { code: 'NFLX', name: '奈飞', basePrice: 480, volatility: 0.042, drift: 0.00018 },
+      { code: 'AMD', name: 'AMD', basePrice: 128, volatility: 0.048, drift: 0.00025 },
+      { code: 'INTC', name: '英特尔', basePrice: 43, volatility: 0.032, drift: 0.00005 },
+      { code: 'CRM', name: 'Salesforce', basePrice: 275, volatility: 0.035, drift: 0.00015 },
+      { code: 'ORCL', name: '甲骨文', basePrice: 125, volatility: 0.028, drift: 0.00012 },
+      { code: 'BA', name: '波音', basePrice: 215, volatility: 0.038, drift: 0.0001 },
+      { code: 'GE', name: '通用电气', basePrice: 158, volatility: 0.035, drift: 0.00012 },
+      { code: 'CAT', name: '卡特彼勒', basePrice: 335, volatility: 0.03, drift: 0.00015 },
+      // ===== 成长股 (较高波动) =====
+      { code: 'PYPL', name: 'PayPal', basePrice: 62, volatility: 0.04, drift: 0.00008 },
+      { code: 'SQ', name: 'Block', basePrice: 72, volatility: 0.052, drift: 0.0001 },
+      { code: 'SNAP', name: 'Snap', basePrice: 11, volatility: 0.06, drift: 0.00005 },
+      { code: 'UBER', name: '优步', basePrice: 68, volatility: 0.045, drift: 0.0001 },
+      { code: 'SPOT', name: 'Spotify', basePrice: 245, volatility: 0.05, drift: 0.00012 },
+      { code: 'COIN', name: 'Coinbase', basePrice: 155, volatility: 0.065, drift: 0.00008 },
+      // ===== 低价股 (高风险高回报) =====
+      { code: 'F', name: '福特', basePrice: 12, volatility: 0.04, drift: 0.00005 },
+      { code: 'GM', name: '通用汽车', basePrice: 38, volatility: 0.035, drift: 0.00006 },
+      { code: 'PFE', name: '辉瑞', basePrice: 28, volatility: 0.03, drift: 0.00004 },
+      { code: 'SNE', name: '索尼', basePrice: 88, volatility: 0.032, drift: 0.00012 },
+      { code: 'RIVN', name: 'Rivian', basePrice: 12, volatility: 0.07, drift: 0.00008 },
+      { code: 'LCID', name: 'Lucid', basePrice: 3.2, volatility: 0.068, drift: 0.00002 },
+      { code: 'PLTR', name: 'Palantir', basePrice: 22, volatility: 0.055, drift: 0.0001 },
+      { code: 'SOFI', name: 'SoFi', basePrice: 8.5, volatility: 0.058, drift: 0.00004 },
+      { code: 'NOK', name: '诺基亚', basePrice: 3.8, volatility: 0.055, drift: 0.00002 },
+      { code: 'SIRI', name: 'SiriusXM', basePrice: 4.2, volatility: 0.045, drift: 0.00003 },
+      { code: 'BB', name: '黑莓', basePrice: 2.8, volatility: 0.065, drift: 0.00001 },
+      { code: 'SAVE', name: 'Spirit航空', basePrice: 8.5, volatility: 0.058, drift: 0.00004 },
+      { code: 'T', name: 'AT&T', basePrice: 17, volatility: 0.025, drift: 0.00005 },
+      { code: 'VZ', name: '威瑞森', basePrice: 40, volatility: 0.022, drift: 0.00006 }
+    ];
+
+    // 游戏状态
+    let gameState = {
+      funds: CONFIG.INITIAL_FUND,
+      holdings: {},
+      stocks: {},
+      selectedStock: 'AAPL',
+      gameTime: new Date('2024-01-15 09:30:00'),
+      isRunning: true,
+      priceHistory: {}
+    };
+
+    // DOM元素
+    const elements = {
+      availableFunds: document.getElementById('available-funds'),
+      holdingValue: document.getElementById('holding-value'),
+      totalAssets: document.getElementById('total-assets'),
+      profitLoss: document.getElementById('profit-loss'),
+      currentDate: document.getElementById('current-date'),
+      currentTime: document.getElementById('current-time'),
+      marketStatus: document.getElementById('market-status'),
+      speedBtn: document.getElementById('speed-btn'),
+      skipBtn: document.getElementById('skip-btn'),
+      chartStockCode: document.getElementById('chart-stock-code'),
+      chartStockName: document.getElementById('chart-stock-name'),
+      chartStockPrice: document.getElementById('chart-stock-price'),
+      stockList: document.getElementById('stock-list'),
+      holdingsList: document.getElementById('holdings-list'),
+      tradeModal: document.getElementById('trade-modal'),
+      tradeModalTitle: document.getElementById('trade-modal-title'),
+      tradeStockName: document.getElementById('trade-stock-name'),
+      tradeStockPrice: document.getElementById('trade-stock-price'),
+      tradeAmount: document.getElementById('trade-amount'),
+      tradeAvailable: document.getElementById('trade-available'),
+      tradeFee: document.getElementById('trade-fee'),
+      tradeTotal: document.getElementById('trade-total'),
+      tradeCancel: document.getElementById('trade-cancel'),
+      tradeConfirm: document.getElementById('trade-confirm'),
+      gameOverModal: document.getElementById('game-over-modal'),
+      gameOverIcon: document.getElementById('game-over-icon'),
+      gameOverTitle: document.getElementById('game-over-title'),
+      gameOverDesc: document.getElementById('game-over-desc'),
+      gameOverStats: document.getElementById('game-over-stats'),
+      restartBtn: document.getElementById('restart-btn'),
+      toast: document.getElementById('toast'),
+      canvas: document.getElementById('chart'),
+      pauseBtn: document.getElementById('pause-btn'),
+      pauseIcon: document.getElementById('pause-icon'),
+      pauseText: document.getElementById('pause-text')
+    };
+
+    let currentTradeType = 'buy';
+    let isPaused = false;
+    let currentTradeStock = null;
+    let gameInterval = null;
+    let ctx = elements.canvas.getContext('2d');
+
+    // 工具函数
+    function formatMoney(amount) {
+      return '¥' + amount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatPrice(price) {
+      return '$' + price.toFixed(2);
+    }
+
+    function formatPercent(value) {
+      const sign = value >= 0 ? '+' : '';
+      return sign + value.toFixed(2) + '%';
+    }
+
+    function isMarketOpen(date) {
+      const day = date.getDay();
+      if (day === 0 || day === 6) return false;
+      const hours = date.getHours();
+      const minutes = date.getMinutes();
+      const time = hours * 60 + minutes;
+      return time >= 570 && time < 960; // 9:30 - 16:00
+    }
+
+    function formatDate(date) {
+      return date.toISOString().split('T')[0];
+    }
+
+    function formatTime(date) {
+      return date.toTimeString().slice(0, 5);
+    }
+
+    function showToast(message, type = 'success') {
+      elements.toast.textContent = message;
+      elements.toast.className = `toast ${type} show`;
+      setTimeout(() => {
+        elements.toast.classList.remove('show');
+      }, 3000);
+    }
+
+    // 初始化股票价格
+    function initStocks() {
+      STOCKS.forEach(stock => {
+        const price = stock.basePrice * (0.95 + Math.random() * 0.1);
+        gameState.stocks[stock.code] = {
+          ...stock,
+          price: price,
+          openPrice: price,
+          change: 0,
+          history: [{ time: new Date(gameState.gameTime), price: price }]
+        };
+        gameState.priceHistory[stock.code] = [price];
+      });
+    }
+
+    // 更新股票价格
+    function updateStockPrice(stockCode) {
+      const stock = gameState.stocks[stockCode];
+      if (!stock) return;
+
+      let dt = 1 / (6.5 * 60); // 每天交易分钟数的倒数
+      let z = normalRandom();
+
+      // 如果休市，价格波动更小
+      if (!isMarketOpen(gameState.gameTime)) {
+        dt = dt * 0.1;
+        z = z * 0.3;
+      }
+
+      const newPrice = stock.price * Math.exp(
+        (stock.drift - stock.volatility * stock.volatility / 2) * dt +
+        stock.volatility * Math.sqrt(dt) * z
+      );
+
+      stock.price = newPrice;
+      stock.change = ((newPrice - stock.openPrice) / stock.openPrice) * 100;
+      stock.history.push({ time: new Date(gameState.gameTime), price: newPrice });
+
+      // 保持历史记录在合理范围内
+      if (stock.history.length > 500) {
+        stock.history = stock.history.slice(-400);
+      }
+
+      gameState.priceHistory[stockCode].push(newPrice);
+      if (gameState.priceHistory[stockCode].length > 500) {
+        gameState.priceHistory[stockCode] = gameState.priceHistory[stockCode].slice(-400);
+      }
+    }
+
+    // 生成标准正态分布随机数
+    function normalRandom() {
+      let u = 0, v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    // 更新时间 - 默认每分钟更新
+    function advanceTime() {
+      gameState.gameTime.setMinutes(gameState.gameTime.getMinutes() + 1);
+
+      // 检查是否需要进入下一天
+      const hours = gameState.gameTime.getHours();
+      const minutes = gameState.gameTime.getMinutes();
+
+      // 收盘后直接跳到下一个交易日开盘
+      if (hours === 16 && minutes === 0) {
+        nextTradingDay();
+      }
+    }
+
+    function nextTradingDay() {
+      gameState.gameTime.setDate(gameState.gameTime.getDate() + 1);
+      let day = gameState.gameTime.getDay();
+
+      // 跳过周末
+      while (day === 0 || day === 6) {
+        gameState.gameTime.setDate(gameState.gameTime.getDate() + 1);
+        day = gameState.gameTime.getDay();
+      }
+
+      gameState.gameTime.setHours(9, 30, 0, 0);
+
+      // 重置开盘价
+      Object.values(gameState.stocks).forEach(stock => {
+        stock.openPrice = stock.price;
+      });
+    }
+
+    // 更新UI
+    function updateUI() {
+      // 计算持仓市值
+      let holdingsValue = 0;
+      Object.entries(gameState.holdings).forEach(([code, holding]) => {
+        if (gameState.stocks[code]) {
+          holdingsValue += holding.shares * gameState.stocks[code].price;
+        }
+      });
+
+      const totalAssets = gameState.funds + holdingsValue;
+      const profit = totalAssets - CONFIG.INITIAL_FUND;
+      const profitPercent = (profit / CONFIG.INITIAL_FUND) * 100;
+
+      elements.availableFunds.textContent = formatMoney(gameState.funds);
+      elements.holdingValue.textContent = formatMoney(holdingsValue);
+      elements.totalAssets.textContent = formatMoney(totalAssets);
+
+      elements.profitLoss.textContent = `${formatMoney(profit)} (${formatPercent(profitPercent)})`;
+      elements.profitLoss.className = `status-value ${profit >= 0 ? 'green' : 'red'}`;
+
+      elements.currentDate.textContent = formatDate(gameState.gameTime);
+      elements.currentTime.textContent = formatTime(gameState.gameTime);
+
+      // 市场状态
+      const isOpen = isMarketOpen(gameState.gameTime);
+      elements.marketStatus.textContent = isOpen ? '美股交易中' : '已休市';
+      elements.marketStatus.style.color = isOpen ? 'var(--accent-green)' : 'var(--text-secondary)';
+
+      // 更新股票列表
+      updateStockList();
+      updateHoldingsList();
+      updateChart();
+    }
+
+    function updateStockList() {
+      elements.stockList.innerHTML = STOCKS.map(stock => {
+        const stockData = gameState.stocks[stock.code];
+        const changeClass = stockData.change >= 0 ? 'change-positive' : 'change-negative';
+        const changeSign = stockData.change >= 0 ? '+' : '';
+        const selectedClass = stockData.code === gameState.selectedStock ? 'selected' : '';
+
+        return `
+          <tr class="${selectedClass}" onclick="selectStock('${stock.code}')">
+            <td><span class="stock-code">${stock.code}</span></td>
+            <td><span class="stock-name">${stock.name}</span></td>
+            <td class="stock-price-cell">${formatPrice(stockData.price)}</td>
+            <td class="${changeClass}">${changeSign}${stockData.change.toFixed(2)}%</td>
+            <td class="${changeClass}">${changeSign}${(stockData.volatility * 100).toFixed(1)}%</td>
+            <td>
+              <button class="btn-trade btn-buy" onclick="event.stopPropagation(); openTradeModal('buy', '${stock.code}')">买入</button>
+              ${gameState.holdings[stock.code] ? `<button class="btn-trade btn-sell" onclick="event.stopPropagation(); openTradeModal('sell', '${stock.code}')">卖出</button>` : ''}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateHoldingsList() {
+      const holdingsData = Object.entries(gameState.holdings)
+        .filter(([code, holding]) => holding.shares > 0)
+        .map(([code, holding]) => {
+          const stockData = gameState.stocks[code];
+          const currentValue = holding.shares * stockData.price;
+          const costValue = holding.shares * holding.avgCost;
+          const profit = currentValue - costValue;
+          const profitPercent = ((stockData.price - holding.avgCost) / holding.avgCost) * 100;
+          const profitClass = profit >= 0 ? 'profit' : 'loss';
+          const profitSign = profit >= 0 ? '+' : '';
+
+          return `
+            <tr>
+              <td><span class="stock-code">${code}</span> <span class="stock-name">${stockData.name}</span></td>
+              <td>${holding.shares}</td>
+              <td class="stock-price-cell">${formatPrice(holding.avgCost)}</td>
+              <td class="stock-price-cell">${formatPrice(stockData.price)}</td>
+              <td class="${profitClass}">${profitSign}${formatMoney(profit)} (${profitSign}${profitPercent.toFixed(2)}%)</td>
+              <td>
+                <button class="btn-trade btn-sell" onclick="openTradeModal('sell', '${code}')">卖出</button>
+              </td>
+            </tr>
+          `;
+        });
+
+      if (holdingsData.length === 0) {
+        elements.holdingsList.innerHTML = `
+          <tr>
+            <td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 40px;">
+              暂无持仓，快去买卖股票吧
+            </td>
+          </tr>
+        `;
+      } else {
+        elements.holdingsList.innerHTML = holdingsData.join('');
+      }
+    }
+
+    function selectStock(code) {
+      gameState.selectedStock = code;
+      updateStockList();
+      updateChart();
+    }
+
+    // 绘制K线图
+    function updateChart() {
+      const stock = gameState.stocks[gameState.selectedStock];
+      if (!stock) return;
+
+      const canvas = elements.canvas;
+      const ctx = canvas.getContext('2d');
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * window.devicePixelRatio;
+      canvas.height = rect.height * window.devicePixelRatio;
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+      const width = rect.width;
+      const height = rect.height;
+      const padding = { top: 10, right: 10, bottom: 25, left: 10 };
+      const chartWidth = width - padding.left - padding.right;
+      const chartHeight = height - padding.top - padding.bottom;
+
+      // 更新标题
+      elements.chartStockCode.textContent = stock.code;
+      elements.chartStockName.textContent = stock.name;
+      elements.chartStockPrice.textContent = formatPrice(stock.price);
+      elements.chartStockPrice.className = `stock-price ${stock.change >= 0 ? 'green' : 'red'}`;
+
+      // 清除画布
+      ctx.fillStyle = '#151b28';
+      ctx.fillRect(0, 0, width, height);
+
+      // 获取价格数据
+      const prices = gameState.priceHistory[gameState.selectedStock] || [];
+      if (prices.length < 2) return;
+
+      const minPrice = Math.min(...prices) * 0.999;
+      const maxPrice = Math.max(...prices) * 1.001;
+      const priceRange = maxPrice - minPrice;
+
+      // 绘制网格线
+      ctx.strokeStyle = '#1e2738';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = padding.top + (chartHeight / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(padding.left, y);
+        ctx.lineTo(width - padding.right, y);
+        ctx.stroke();
+
+        // 价格标签
+        const priceLabel = maxPrice - (priceRange / 4) * i;
+        ctx.fillStyle = '#8892a0';
+        ctx.font = '10px JetBrains Mono';
+        ctx.textAlign = 'right';
+        ctx.fillText('$' + priceLabel.toFixed(2), width - padding.right - 5, y + 3);
+      }
+
+      // 绘制价格线
+      ctx.beginPath();
+      ctx.strokeStyle = stock.change >= 0 ? '#00ff88' : '#ff4757';
+      ctx.lineWidth = 2;
+
+      prices.forEach((price, i) => {
+        const x = padding.left + (i / (prices.length - 1)) * chartWidth;
+        const y = padding.top + (1 - (price - minPrice) / priceRange) * chartHeight;
+        if (i === 0) {
+          ctx.moveTo(x, y);
+        } else {
+          ctx.lineTo(x, y);
+        }
+      });
+      ctx.stroke();
+
+      // 填充渐变
+      const gradient = ctx.createLinearGradient(0, padding.top, 0, height - padding.bottom);
+      gradient.addColorStop(0, stock.change >= 0 ? 'rgba(0, 255, 136, 0.2)' : 'rgba(255, 71, 87, 0.2)');
+      gradient.addColorStop(1, 'rgba(21, 27, 40, 0)');
+
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      prices.forEach((price, i) => {
+        const x = padding.left + (i / (prices.length - 1)) * chartWidth;
+        const y = padding.top + (1 - (price - minPrice) / priceRange) * chartHeight;
+        if (i === 0) {
+          ctx.moveTo(x, y);
+        } else {
+          ctx.lineTo(x, y);
+        }
+      });
+      ctx.lineTo(padding.left + chartWidth, height - padding.bottom);
+      ctx.lineTo(padding.left, height - padding.bottom);
+      ctx.closePath();
+      ctx.fill();
+
+      // 时间标签
+      ctx.fillStyle = '#8892a0';
+      ctx.font = '10px JetBrains Mono';
+      ctx.textAlign = 'center';
+
+      const timeLabels = Math.min(5, prices.length);
+      for (let i = 0; i < timeLabels; i++) {
+        const idx = Math.floor((i / (timeLabels - 1)) * (prices.length - 1));
+        const x = padding.left + (idx / (prices.length - 1)) * chartWidth;
+        const time = stock.history[idx]?.time || gameState.gameTime;
+        ctx.fillText(formatTime(time), x, height - 8);
+      }
+    }
+
+    // 交易功能
+    function openTradeModal(type, code) {
+      currentTradeType = type;
+      currentTradeStock = code;
+      const stock = gameState.stocks[code];
+
+      elements.tradeModalTitle.textContent = type === 'buy' ? '买入股票' : '卖出股票';
+      elements.tradeStockName.textContent = `${code} ${stock.name}`;
+      elements.tradeStockPrice.textContent = formatPrice(stock.price);
+      elements.tradeConfirm.textContent = type === 'buy' ? '确认买入' : '确认卖出';
+      elements.tradeConfirm.className = `btn ${type === 'buy' ? 'btn-buy' : 'btn-sell'}`;
+
+      elements.tradeAmount.value = 1;
+      updateTradeInfo();
+
+      elements.tradeModal.classList.add('active');
+    }
+
+    function closeTradeModal() {
+      elements.tradeModal.classList.remove('active');
+      currentTradeStock = null;
+    }
+
+    function updateTradeInfo() {
+      if (!currentTradeStock) return;
+
+      const stock = gameState.stocks[currentTradeStock];
+      const shares = parseInt(elements.tradeAmount.value) || 0;
+      const totalCost = shares * stock.price;
+      const fee = totalCost * CONFIG.FEE_RATE;
+
+      let available;
+      if (currentTradeType === 'buy') {
+        const maxAffordable = Math.floor(gameState.funds / (stock.price * (1 + CONFIG.FEE_RATE)));
+        available = maxAffordable;
+        elements.tradeAvailable.textContent = `最多 ${available} 股`;
+        elements.tradeTotal.textContent = formatMoney(totalCost + fee);
+      } else {
+        available = gameState.holdings[currentTradeStock]?.shares || 0;
+        elements.tradeAvailable.textContent = `持有 ${available} 股`;
+        elements.tradeTotal.textContent = formatMoney(totalCost - fee);
+      }
+
+      elements.tradeFee.textContent = formatMoney(fee);
+    }
+
+    function executeTrade() {
+      if (!currentTradeStock) return;
+
+      const stock = gameState.stocks[currentTradeStock];
+      const shares = parseInt(elements.tradeAmount.value) || 0;
+      const totalCost = shares * stock.price;
+      const fee = totalCost * CONFIG.FEE_RATE;
+
+      if (currentTradeType === 'buy') {
+        const total = totalCost + fee;
+        if (total > gameState.funds) {
+          showToast('资金不足！', 'error');
+          return;
+        }
+        if (shares <= 0) {
+          showToast('请输入正确的数量！', 'error');
+          return;
+        }
+
+        gameState.funds -= total;
+
+        if (!gameState.holdings[currentTradeStock]) {
+          gameState.holdings[currentTradeStock] = { shares: 0, avgCost: 0 };
+        }
+
+        const holding = gameState.holdings[currentTradeStock];
+        const totalShares = holding.shares + shares;
+        const totalCostBasis = holding.shares * holding.avgCost + totalCost;
+        holding.avgCost = totalCostBasis / totalShares;
+        holding.shares = totalShares;
+
+        showToast(`成功买入 ${shares} 股 ${currentTradeStock}`, 'success');
+
+      } else {
+        const holding = gameState.holdings[currentTradeStock];
+        if (!holding || holding.shares < shares) {
+          showToast('持仓不足！', 'error');
+          return;
+        }
+
+        const revenue = totalCost - fee;
+        gameState.funds += revenue;
+        holding.shares -= shares;
+
+        if (holding.shares === 0) {
+          delete gameState.holdings[currentTradeStock];
+        }
+
+        showToast(`成功卖出 ${shares} 股 ${currentTradeStock}`, 'success');
+      }
+
+      closeTradeModal();
+      updateUI();
+      checkGameEnd();
+      sendStateUpdate();  // 交易后立即更新排行榜
+    }
+
+    // 游戏结束检查 - 亏完本金就输
+    function checkGameEnd() {
+      const holdingsValue = Object.entries(gameState.holdings)
+        .reduce((sum, [code, holding]) => {
+          return sum + holding.shares * gameState.stocks[code].price;
+        }, 0);
+
+      const totalAssets = gameState.funds + holdingsValue;
+
+      // 亏完本金（<=0）则游戏结束
+      if (totalAssets <= 0) {
+        endGame(false, totalAssets);
+      } else if (totalAssets >= CONFIG.WIN_TARGET) {
+        endGame(true, totalAssets);
+      }
+    }
+
+    function endGame(isWin, totalAssets) {
+      gameState.isRunning = false;
+      clearInterval(gameInterval);
+
+      elements.gameOverIcon.textContent = isWin ? '' : '';
+      elements.gameOverTitle.textContent = isWin ? '恭喜发财!' : '游戏结束';
+      elements.gameOverDesc.textContent = isWin
+        ? `你成功将 ${formatMoney(CONFIG.INITIAL_FUND)} 增值到 ${formatMoney(totalAssets)}！`
+        : '很遗憾，你的本金亏损超过90%';
+
+      const profit = totalAssets - CONFIG.INITIAL_FUND;
+      const profitPercent = (profit / CONFIG.INITIAL_FUND) * 100;
+
+      elements.gameOverStats.innerHTML = `
+        <div class="stat">
+          <span>初始资金</span>
+          <span>${formatMoney(CONFIG.INITIAL_FUND)}</span>
+        </div>
+        <div class="stat">
+          <span>最终资产</span>
+          <span>${formatMoney(totalAssets)}</span>
+        </div>
+        <div class="stat">
+          <span>盈亏</span>
+          <span class="${profit >= 0 ? 'profit' : 'loss'}">${formatMoney(profit)} (${formatPercent(profitPercent)})</span>
+        </div>
+        <div class="stat">
+          <span>游戏时长</span>
+          <span>${formatDate(gameState.gameTime)} ${formatTime(gameState.gameTime)}</span>
+        </div>
+      `;
+
+      elements.gameOverModal.classList.add('active');
+    }
+
+    function restartGame() {
+      gameState = {
+        funds: CONFIG.INITIAL_FUND,
+        holdings: {},
+        stocks: {},
+        selectedStock: 'AAPL',
+        gameTime: new Date('2024-01-15 09:30:00'),
+        isRunning: true,
+        priceHistory: {}
+      };
+
+      initStocks();
+      elements.gameOverModal.classList.remove('active');
+      startGame();
+    }
+
+    // 游戏主循环
+    function gameLoop() {
+      if (!gameState.isRunning || isPaused) return;
+
+      // 联机模式：时间由服务端驱动，不自行推进
+      if (onlineState.useServerPrices) {
+        updateUI();
+        return;
+      }
+
+      advanceTime();
+
+      // 更新所有股票价格
+      STOCKS.forEach(stock => {
+        updateStockPrice(stock.code);
+      });
+
+      updateUI();
+    }
+
+    function startGame() {
+      if (gameInterval) clearInterval(gameInterval);
+      gameInterval = setInterval(gameLoop, CONFIG.GAME_SPEED);
+    }
+
+    // 事件监听 - 暂停/恢复按钮
+    elements.pauseBtn.addEventListener('click', () => {
+      isPaused = !isPaused;
+      elements.pauseBtn.classList.toggle('paused', isPaused);
+      elements.pauseText.textContent = isPaused ? '恢复' : '暂停';
+      if (isPaused) {
+        // 暂停时显示播放图标
+        elements.pauseIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+      } else {
+        // 恢复时显示暂停图标
+        elements.pauseIcon.innerHTML = '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>';
+      }
+    });
+
+    // 事件监听 - 加速按钮按一下加1小时
+    elements.speedBtn.addEventListener('click', () => {
+      if (onlineState.useServerPrices) {
+        sendMessage({ type: 'speed_hour' });
+        return;
+      }
+      // 前进1小时
+      for (let i = 0; i < 60; i++) {
+        advanceTime();
+        STOCKS.forEach(stock => {
+          updateStockPrice(stock.code);
+        });
+      }
+      updateUI();
+      checkGameEnd();
+    });
+
+    elements.skipBtn.addEventListener('click', () => {
+      if (onlineState.useServerPrices) {
+        sendMessage({ type: 'skip_close' });
+        return;
+      }
+      const hours = gameState.gameTime.getHours();
+      if (hours < 16) {
+        gameState.gameTime.setHours(16, 0, 0, 0);
+        updateUI();
+      } else {
+        nextTradingDay();
+        updateUI();
+      }
+    });
+
+    elements.tradeAmount.addEventListener('input', updateTradeInfo);
+
+    elements.tradeCancel.addEventListener('click', closeTradeModal);
+    elements.tradeConfirm.addEventListener('click', executeTrade);
+
+    elements.tradeModal.addEventListener('click', (e) => {
+      if (e.target === elements.tradeModal) closeTradeModal();
+    });
+
+    elements.restartBtn.addEventListener('click', restartGame);
+
+    window.addEventListener('resize', updateChart);
+
+    // ========== 联机功能 ==========
+    
+    // 联机状态
+    let onlineState = {
+      ws: null,
+      connected: false,
+      roomId: null,
+      playerName: '',
+      players: [],
+      angryUsed: false,
+      isHost: false,
+      syncInterval: null,
+      useServerPrices: false  // 是否使用服务端统一价格
+    };
+
+    // 发送状态给排行榜
+    function sendStateUpdate() {
+      if (!onlineState.connected || !onlineState.ws) return;
+      const holdingsValue = Object.entries(gameState.holdings)
+        .reduce((sum, [code, h]) => sum + h.shares * (gameState.stocks[code]?.price || 0), 0);
+      const totalAssets = gameState.funds + holdingsValue;
+      sendMessage({
+        type: 'update_state',
+        funds: gameState.funds,
+        total_assets: totalAssets,
+        holdings: gameState.holdings
+      });
+    }
+
+    // 联机DOM元素
+    const onlineElements = {
+      panel: document.getElementById('online-panel'),
+      toggleBtn: document.getElementById('online-toggle-btn'),
+      closeBtn: document.getElementById('online-close-btn'),
+      tabs: document.querySelectorAll('.online-tab'),
+      tabRoom: document.getElementById('tab-room'),
+      tabChat: document.getElementById('tab-chat'),
+      tabLeaderboard: document.getElementById('tab-leaderboard'),
+      statusDot: document.getElementById('status-dot'),
+      statusText: document.getElementById('status-text'),
+      playerName: document.getElementById('player-name'),
+      serverAddress: document.getElementById('server-address'),
+      joinAddressGroup: document.getElementById('join-address-group'),
+      fullAddress: document.getElementById('full-address'),
+      copyAddressBtn: document.getElementById('copy-address-btn'),
+      createRoomBtn: document.getElementById('create-room-btn'),
+      joinRoomBtn: document.getElementById('join-room-btn'),
+      leaveRoomBtn: document.getElementById('leave-room-btn'),
+      roomInfo: document.getElementById('room-info'),
+      currentPort: document.getElementById('current-port'),
+      playerCount: document.getElementById('player-count'),
+      playersList: document.getElementById('players-list'),
+      chatMessages: document.getElementById('chat-messages'),
+      chatInput: document.getElementById('chat-input'),
+      chatSendBtn: document.getElementById('chat-send-btn'),
+      leaderboardList: document.getElementById('leaderboard-list'),
+      leaderboardCount: document.getElementById('leaderboard-count')
+    };
+
+    // 切换联机面板
+    onlineElements.toggleBtn.addEventListener('click', () => {
+      onlineElements.panel.classList.toggle('show');
+    });
+
+    onlineElements.closeBtn.addEventListener('click', () => {
+      onlineElements.panel.classList.remove('show');
+    });
+
+    // 标签切换
+    onlineElements.tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        onlineElements.tabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        
+        onlineElements.tabRoom.style.display = 'none';
+        onlineElements.tabChat.style.display = 'none';
+        onlineElements.tabLeaderboard.style.display = 'none';
+        
+        if (tab.dataset.tab === 'room') {
+          onlineElements.tabRoom.style.display = 'block';
+        } else if (tab.dataset.tab === 'chat') {
+          onlineElements.tabChat.style.display = 'block';
+        } else if (tab.dataset.tab === 'leaderboard') {
+          onlineElements.tabLeaderboard.style.display = 'block';
+        }
+      });
+    });
+
+    // 连接到WebSocket服务器
+    function connectToServer(address) {
+      if (onlineState.ws) {
+        onlineState.ws.close();
+      }
+
+      // 解析地址，支持多种格式
+      let wsUrl = address.trim();
+      
+      // 如果没有协议前缀，添加 ws://
+      if (!wsUrl.startsWith('ws://') && !wsUrl.startsWith('wss://')) {
+        wsUrl = 'ws://' + wsUrl;
+      }
+      
+      // 提取房间ID（端口）
+      let roomId = '8765';
+      try {
+        const urlParts = wsUrl.replace('ws://', '').replace('wss://', '').split(':');
+        if (urlParts.length >= 2) {
+          roomId = urlParts[1].split('/')[0];
+        }
+      } catch (e) {}
+
+      onlineState.ws = new WebSocket(wsUrl);
+
+      onlineState.ws.onopen = () => {
+        onlineState.connected = true;
+        updateConnectionStatus(true);
+        
+        // 发送加入房间消息
+        const playerName = onlineElements.playerName.value.trim() || '玩家' + Math.floor(Math.random() * 1000);
+        onlineState.playerName = playerName;
+        onlineState.roomId = roomId;
+        
+        sendMessage({
+          type: 'join',
+          playerName: playerName,
+          funds: gameState.funds,
+          holdings: gameState.holdings
+        });
+        
+        // 启动定期同步
+        if (onlineState.syncInterval) clearInterval(onlineState.syncInterval);
+        onlineState.syncInterval = setInterval(sendStateUpdate, 5000);
+        
+        addChatMessage('系统', `已连接到 ${wsUrl}`, 'system');
+      };
+
+      onlineState.ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          handleServerMessage(data);
+        } catch (e) {
+          console.error('消息解析失败:', e);
+        }
+      };
+
+      onlineState.ws.onerror = (error) => {
+        addChatMessage('系统', `❌ 无法连接到 ${wsUrl}`, 'error');
+        addChatMessage('系统', '请检查: 1. 服务器是否运行 2. IP和端口是否正确', 'system');
+        updateConnectionStatus(false);
+      };
+
+      onlineState.ws.onclose = () => {
+        onlineState.connected = false;
+        onlineState.useServerPrices = false;  // 恢复本地价格模式
+        if (onlineState.syncInterval) { clearInterval(onlineState.syncInterval); onlineState.syncInterval = null; }
+        updateConnectionStatus(false);
+        onlineState.roomId = null;
+        onlineState.players = [];
+        onlineState.isHost = false;
+        updateRoomInfo();
+        onlineElements.joinAddressGroup.style.display = 'none';
+        
+        if (onlineElements.panel.classList.contains('show')) {
+          addChatMessage('系统', '已断开连接', 'system');
+        }
+      };
+    }
+
+    // 发送消息到服务器
+    function sendMessage(data) {
+      if (onlineState.ws && onlineState.connected) {
+        onlineState.ws.send(JSON.stringify(data));
+      }
+    }
+
+    // 处理服务器消息
+    function handleServerMessage(data) {
+      switch (data.type) {
+        case 'welcome':
+          onlineState.isHost = data.isHost || false;
+          onlineState.useServerPrices = true;  // 启用服务端价格
+          onlineElements.currentPort.textContent = data.roomId;
+          onlineElements.roomInfo.style.display = 'block';
+          onlineElements.createRoomBtn.style.display = 'none';
+          onlineElements.joinRoomBtn.style.display = 'none';
+          onlineElements.leaveRoomBtn.style.display = 'block';
+          onlineElements.playerName.disabled = true;
+          onlineElements.serverAddress.disabled = true;
+          
+          // 应用服务端初始股价和时间
+          if (data.stocks) {
+            Object.keys(data.stocks).forEach(code => {
+              if (gameState.stocks[code]) {
+                gameState.stocks[code].price = data.stocks[code].price;
+                gameState.stocks[code].change = data.stocks[code].change;
+                gameState.stocks[code].price = data.stocks[code].price;
+              }
+            });
+          }
+          if (data.gameTime) {
+            gameState.gameTime = new Date(data.gameTime);
+          }
+          
+          // 如果是房主，显示完整的连接地址供分享
+          if (onlineState.isHost && data.fullAddress) {
+            onlineElements.fullAddress.value = data.fullAddress;
+            onlineElements.joinAddressGroup.style.display = 'block';
+            addChatMessage('系统', `分享此地址给其他玩家: ${data.fullAddress}`, 'system');
+          }
+          
+          updatePlayersList(data.players);
+          updateLeaderboard(data.rankings);
+          addChatMessage('系统', `欢迎来到房间！你是${onlineState.isHost ? '房主' : '玩家'}`, 'system');
+          break;
+
+        case 'player_joined':
+          addChatMessage('系统', `${data.playerName} 加入了房间`, 'system');
+          updatePlayersList(data.players);
+          break;
+
+        case 'player_left':
+          addChatMessage('系统', `${data.playerName} 离开了房间`, 'system');
+          updatePlayersList(data.players);
+          break;
+
+        case 'chat':
+          addChatMessage(data.sender, data.text);
+          break;
+
+        case 'give_money':
+          if (data.success) {
+            gameState.funds = data.funds;
+            updateUI();
+            if (data.receiver === onlineState.playerName) {
+              addChatMessage('系统', `你收到了 ${data.sender} 赠送的 $${data.amount}！`, 'give');
+              showToast(`收到 ${data.sender} 赠送的 $${data.amount}！`, 'success');
+            } else if (data.sender === onlineState.playerName) {
+              addChatMessage('系统', `你向 ${data.receiver} 赠送了 $${data.amount}`, 'give');
+            }
+          } else {
+            addChatMessage('系统', data.message, 'error');
+          }
+          break;
+
+        case 'give_stock':
+          if (data.success) {
+            gameState.holdings = data.holdings;
+            gameState.funds = data.funds;
+            updateUI();
+            if (data.receiver === onlineState.playerName) {
+              addChatMessage('系统', `你收到了 ${data.sender} 赠送的 ${data.shares} 股 ${data.stockCode}！`, 'give');
+              showToast(`收到 ${data.shares} 股 ${data.stockCode}！`, 'success');
+            } else if (data.sender === onlineState.playerName) {
+              addChatMessage('系统', `你向 ${data.receiver} 赠送了 ${data.shares} 股 ${data.stockCode}`, 'give');
+            }
+          } else {
+            addChatMessage('系统', data.message, 'error');
+          }
+          break;
+
+        case 'angry':
+          if (data.success && data.receiver === onlineState.playerName) {
+            gameState.funds += 200;
+            updateUI();
+          }
+          break;
+
+        case 'update_players':
+          updatePlayersList(data.players);
+          break;
+
+        case 'sync_state':
+          if (data.funds !== undefined) gameState.funds = data.funds;
+          if (data.holdings) gameState.holdings = data.holdings;
+          if (data.stocks) {
+            Object.keys(data.stocks).forEach(code => {
+              if (gameState.stocks[code]) {
+                gameState.stocks[code].price = data.stocks[code].price;
+              }
+            });
+          }
+          updateUI();
+          break;
+
+        case 'error':
+          addChatMessage('系统', data.message, 'error');
+          break;
+
+        case 'leaderboard':
+          updateLeaderboard(data.rankings);
+          break;
+
+        case 'price_update':
+          if (data.prices) {
+            Object.keys(data.prices).forEach(code => {
+              if (gameState.stocks[code]) {
+                gameState.stocks[code].price = data.prices[code].price;
+                gameState.stocks[code].change = data.prices[code].change;
+                // 更新图表历史
+                if (!gameState.priceHistory[code]) gameState.priceHistory[code] = [];
+                gameState.priceHistory[code].push(data.prices[code].price);
+                if (gameState.priceHistory[code].length > 500) {
+                  gameState.priceHistory[code] = gameState.priceHistory[code].slice(-400);
+                }
+              }
+            });
+          }
+          if (data.gameTime) {
+            gameState.gameTime = new Date(data.gameTime);
+          }
+          updateUI();
+          break;
+      }
+    }
+
+    // 更新连接状态
+    function updateConnectionStatus(connected) {
+      onlineElements.statusDot.classList.toggle('connected', connected);
+      onlineElements.statusText.textContent = connected ? '已连接' : '未连接';
+      onlineElements.chatInput.disabled = !connected;
+      onlineElements.chatSendBtn.disabled = !connected;
+    }
+
+    // 更新房间信息
+    function updateRoomInfo() {
+      if (onlineState.roomId) {
+        onlineElements.currentPort.textContent = onlineState.roomId;
+        onlineElements.roomInfo.style.display = 'block';
+        onlineElements.createRoomBtn.style.display = 'none';
+        onlineElements.joinRoomBtn.style.display = 'none';
+        onlineElements.leaveRoomBtn.style.display = 'block';
+        onlineElements.playerName.disabled = true;
+        onlineElements.serverAddress.disabled = true;
+      } else {
+        onlineElements.roomInfo.style.display = 'none';
+        onlineElements.createRoomBtn.style.display = 'block';
+        onlineElements.joinRoomBtn.style.display = 'block';
+        onlineElements.leaveRoomBtn.style.display = 'none';
+        onlineElements.playerName.disabled = false;
+        onlineElements.serverAddress.disabled = false;
+        onlineElements.joinAddressGroup.style.display = 'none';
+      }
+    }
+
+    // 更新玩家列表
+    function updatePlayersList(players) {
+      onlineState.players = players || [];
+      onlineElements.playerCount.textContent = onlineState.players.length;
+      
+      onlineElements.playersList.innerHTML = onlineState.players.map(p => `
+        <div class="player-item">
+          <div class="player-avatar">${p.name.charAt(0).toUpperCase()}</div>
+          <span class="player-name ${p.name === onlineState.playerName ? 'is-self' : ''}">
+            ${p.name}${p.name === onlineState.playerName ? ' (你)' : ''}
+          </span>
+        </div>
+      `).join('');
+    }
+
+    // 更新排行榜显示
+    function updateLeaderboard(rankings) {
+      if (!rankings || rankings.length === 0) {
+        onlineElements.leaderboardList.innerHTML = '<div class="leaderboard-empty">暂无排行数据</div>';
+        onlineElements.leaderboardCount.textContent = '0 人';
+        return;
+      }
+
+      onlineElements.leaderboardCount.textContent = rankings.length + ' 人';
+
+      onlineElements.leaderboardList.innerHTML = rankings.map((p, i) => {
+        const rank = i + 1;
+        let rankClass = 'rank-other';
+        let rankIcon = rank;
+        if (rank === 1) { rankClass = 'rank-1'; rankIcon = '1'; }
+        else if (rank === 2) { rankClass = 'rank-2'; rankIcon = '2'; }
+        else if (rank === 3) { rankClass = 'rank-3'; rankIcon = '3'; }
+
+        const isSelf = p.name === onlineState.playerName;
+        const totalAssets = p.total_assets || p.funds || 0;
+
+        return `
+          <div class="leaderboard-item ${isSelf ? 'is-self' : ''}">
+            <div class="leaderboard-rank ${rankClass}">${rankIcon}</div>
+            <div class="leaderboard-player-info">
+              <div class="leaderboard-player-name ${isSelf ? 'self-name' : ''}">
+                ${p.name}${isSelf ? ' (你)' : ''}
+              </div>
+              <div class="leaderboard-assets-label">总资产</div>
+            </div>
+            <div class="leaderboard-player-assets">
+              <div class="leaderboard-assets-value">${formatMoney(totalAssets)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 添加聊天消息
+    function addChatMessage(sender, text, type = '') {
+      const msgDiv = document.createElement('div');
+      msgDiv.className = `chat-message ${type}`;
+      
+      if (type === 'system' || type === 'error' || type === 'give') {
+        msgDiv.textContent = text;
+      } else {
+        msgDiv.innerHTML = `<span class="sender">${sender}:</span><span class="text">${text}</span>`;
+      }
+      
+      onlineElements.chatMessages.appendChild(msgDiv);
+      onlineElements.chatMessages.scrollTop = onlineElements.chatMessages.scrollHeight;
+    }
+
+    // 创建房间
+    onlineElements.createRoomBtn.addEventListener('click', () => {
+      const address = onlineElements.serverAddress.value.trim() || 'localhost:8765';
+      addChatMessage('系统', `正在连接 ws://${address}...`, 'system');
+      connectToServer(address);
+    });
+
+    // 加入房间
+    onlineElements.joinRoomBtn.addEventListener('click', () => {
+      const address = onlineElements.serverAddress.value.trim();
+      if (!address) {
+        addChatMessage('系统', '请输入服务器地址', 'error');
+        return;
+      }
+      connectToServer(address);
+    });
+
+    // 离开房间
+    onlineElements.leaveRoomBtn.addEventListener('click', () => {
+      if (onlineState.ws) {
+        sendMessage({ type: 'leave' });
+        onlineState.ws.close();
+      }
+      onlineState.roomId = null;
+      onlineState.connected = false;
+      onlineState.useServerPrices = false;
+      updateConnectionStatus(false);
+      updateRoomInfo();
+      onlineElements.joinAddressGroup.style.display = 'none';
+      addChatMessage('系统', '已离开房间', 'system');
+    });
+    
+    // 复制地址按钮
+    onlineElements.copyAddressBtn.addEventListener('click', () => {
+      const address = onlineElements.fullAddress.value;
+      if (address) {
+        navigator.clipboard.writeText(address).then(() => {
+          showToast('地址已复制到剪贴板', 'success');
+        }).catch(() => {
+          // 兼容旧浏览器
+          onlineElements.fullAddress.select();
+          document.execCommand('copy');
+          showToast('地址已复制到剪贴板', 'success');
+        });
+      }
+    });
+
+    // 发送聊天消息
+    function sendChatMessage() {
+      const text = onlineElements.chatInput.value.trim();
+      if (!text) return;
+
+      // 检查是否是指令
+      if (text.startsWith('/')) {
+        handleCommand(text);
+      } else {
+        sendMessage({
+          type: 'chat',
+          sender: onlineState.playerName,
+          text: text
+        });
+      }
+
+      onlineElements.chatInput.value = '';
+    }
+
+    onlineElements.chatSendBtn.addEventListener('click', sendChatMessage);
+    onlineElements.chatInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        sendChatMessage();
+      }
+    });
+
+    // 处理指令
+    function handleCommand(text) {
+      const parts = text.split(' ');
+      const cmd = parts[0].toLowerCase();
+
+      // /give 命令
+      if (cmd === '/give' && parts.length >= 3) {
+        const target = parts[1];
+        const value = parts[2];
+
+        // 检查是否是股票代码
+        const stock = STOCKS.find(s => s.code.toUpperCase() === value.toUpperCase());
+        if (stock) {
+          // 给股票
+          sendMessage({
+            type: 'give_stock',
+            sender: onlineState.playerName,
+            receiver: target,
+            stockCode: stock.code,
+            shares: parseInt(parts[3]) || 1
+          });
+        } else {
+          // 给钱
+          const amount = parseFloat(value);
+          if (isNaN(amount) || amount <= 0) {
+            addChatMessage('系统', '金额必须为正数', 'error');
+            return;
+          }
+          sendMessage({
+            type: 'give_money',
+            sender: onlineState.playerName,
+            receiver: target,
+            amount: amount
+          });
+        }
+        return;
+      }
+
+      // /blackwood 指令 - 房主专用
+      if (cmd === '/blackwood' && parts.length >= 2) {
+        const target = parts[1];
+        sendMessage({
+          type: 'blackwood',
+          target: target
+        });
+
+
+        return;
+      }
+
+      // /I'm angry 命令
+      if (cmd === "/i'm" || cmd === "/im" || cmd === "/iam") {
+        sendMessage({
+          type: 'angry',
+          receiver: onlineState.playerName
+        });
+        return;
+      }
+
+      // 帮助指令
+      if (cmd === '/help') {
+        addChatMessage('系统', '可用指令:', 'system');
+        addChatMessage('系统', '/give [玩家名] [金额] - 给钱', 'system');
+        addChatMessage('系统', '/give [玩家名] [股票代码] [数量] - 给股票', 'system');
+
+
+        return;
+      }
+
+      addChatMessage('系统', `未知指令: ${cmd}，输入 /help 获取帮助`, 'error');
+    }
+
+    // 初始化联机状态
+    updateConnectionStatus(false);
+    updateRoomInfo();
+
+    // ========== 联机功能结束 ==========
+
+    // 初始化游戏
+    initStocks();
+    updateUI();
+    startGame();
+  </script>
+</body>
+</html>
